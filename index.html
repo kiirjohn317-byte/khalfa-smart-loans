@@ -403,9 +403,10 @@ let u=await getDoc(doc(db,"users",uid));
 if(!u.exists()||(u.data().balance||0)<a){alert('Insufficient balance');return;}
 let name=localStorage.getItem('k_name')||u.data()?.fullName||u.data()?.name||uid;
 let phone=u.data()?.phone||uid;
+await addDoc(collection(db,"withdraws"),{userId:uid,amount:a,phone:ph,fullName:name,name:name,accountPhone:phone,status:"PENDING",createdAt:serverTimestamp()});
 await updateDoc(doc(db,"users",uid),{balance:increment(-a)});
-await addDoc(collection(db,"withdraws"),{userId:uid,amount:a,phone:ph,status:"PENDING",name:name,fullName:name,createdAt:serverTimestamp()});
-document.getElementById('wdMsg').innerText='Withdraw Submitted PENDING - '+name;window.load();
+document.getElementById('wdMsg').innerText='Withdraw Submitted PENDING - '+name;
+window.load();
 }catch(e){alert('Withdraw submit failed - check Firebase Key');}
 };
 window.doRegister=async()=>{
@@ -415,31 +416,30 @@ let phone=document.getElementById('rPhone').value.trim();
 let pass=document.getElementById('rPass').value.trim();
 let inv=document.getElementById('rInv').value.trim();
 if(!name||!phone||!pass){alert('Fill all fields');return;}
-let urlCode=new URLSearchParams(location.search).get('code')||'';
-let inviteCode=inv||urlCode||'';
-let snap=await getDocs(collection(db,"users"));
-let exists=null;
-snap.forEach(d=>{if(d.data().phone===phone)exists=d.id;});
+let urlInv=new URLSearchParams(location.search).get('code')||'';
+let inviteCode=inv||urlInv||'';
+let qAll=await getDocs(collection(db,"users"));
+let exists=false;qAll.forEach(d=>{if(d.data().phone===phone)exists=true;});
 if(exists){alert('Phone already registered - Login');showPage('login');return;}
-let newUid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-await setDoc(doc(db,"users",newUid),{fullName:name,name:name,phone:phone,password:pass,invite:inviteCode||'',inviteCode:inviteCode||'',wallet:0,balance:0,teamIncome:0,createdAt:serverTimestamp()});
-localStorage.setItem('k_uid',newUid);localStorage.setItem('k_name',name);localStorage.setItem('k_phone',phone);uid=newUid;
-showPage('home');
-}catch(e){alert('Register failed - check Firebase Key / Internet');console.log(e);}
+let newUid='user_'+Date.now()+'_'+Math.floor(Math.random()*9999);
+await setDoc(doc(db,"users",newUid),{fullName:name,name:name,phone:phone,password:pass,invite:inviteCode||null,inviteCode:inviteCode||null,wallet:0,balance:0,teamIncome:0,createdAt:serverTimestamp()});
+uid=newUid;localStorage.setItem('k_uid',newUid);localStorage.setItem('k_phone',phone);localStorage.setItem('k_name',name);
+updateAllNameShows();await window.load();showPage('home');
+}catch(e){alert('Register failed - check Firebase Key / Internet');}
 };
 window.doLogin=async()=>{
 try{
 let phone=document.getElementById('lPhone').value.trim();
 let pass=document.getElementById('lPass').value.trim();
 if(!phone||!pass){alert('Enter phone and password');return;}
-let snap=await getDocs(collection(db,"users"));
-let found=null;let foundData=null;
-snap.forEach(d=>{let x=d.data();if(x.phone===phone&&x.password===pass){found=d.id;foundData=x;}});
-if(!found){alert('Wrong phone or password');return;}
-localStorage.setItem('k_uid',found);localStorage.setItem('k_name',foundData.fullName||foundData.name||'');localStorage.setItem('k_phone',phone);uid=found;
-showPage('home');
-}catch(e){alert('Login failed - check Firebase Key / Internet');console.log(e);}
+let qAll=await getDocs(collection(db,"users"));
+let found=null;qAll.forEach(d=>{if(d.data().phone===phone)found={id:d.id,...d.data()};});
+if(!found){alert('Account not found - Register');showPage('register');return;}
+if(found.password!==pass){alert('Wrong password');return;}
+uid=found.id;localStorage.setItem('k_uid',found.id);localStorage.setItem('k_phone',phone);localStorage.setItem('k_name',found.fullName||found.name||'');
+updateAllNameShows();await window.load();showPage('home');
+}catch(e){alert('Login failed - check Firebase Key / Internet');}
 };
-}catch(e){console.log("firebase init",e);}
+}catch(e){console.log("Firebase init failed",e);alert('Firebase init failed - check Firebase Key');}
 </script>
 </body></html>
