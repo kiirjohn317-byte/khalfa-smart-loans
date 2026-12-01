@@ -98,8 +98,15 @@ document.addEventListener('DOMContentLoaded',()=>{renderAll();updateInviteLink()
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, updateDoc, increment, serverTimestamp, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
-// ⚠️ REPLACE THIS WITH YOUR REAL KEY FROM FIREBASE CONSOLE > PROJECT SETTINGS > WEB APP - IF IT STILL SAYS REPLACE_WITH_REAL_KEY, NOTHING WILL LOAD
-const firebaseConfig={apiKey:"AIzaSyB5x4i5y3z-REPLACE_WITH_REAL_KEY",authDomain:"khalfa-smart-loans.firebaseapp.com",projectId:"khalfa-smart-loans",appId:"1:123456789:web:abc"};
+const firebaseConfig = {
+  apiKey: "AIzaSyBGnvj0KnpXcmRo63WlbISS0HyeUTbbTsg",
+  authDomain: "khalfa-smart-loans.firebaseapp.com",
+  projectId: "khalfa-smart-loans",
+  storageBucket: "khalfa-smart-loans.firebasestorage.app",
+  messagingSenderId: "13720870393",
+  appId: "1:13720870393:web:11628a5d12c66c42c53128",
+  measurementId: "G-YJ056L5S2H"
+};
 try{
 const app=initializeApp(firebaseConfig);const db=getFirestore(app);let uid=localStorage.getItem('k_uid');
 let autoManagerOn = localStorage.getItem("autoManagerOn")!=="false";
@@ -395,26 +402,30 @@ if(!ph){alert('Enter phone');return;}
 let u=await getDoc(doc(db,"users",uid));
 if(!u.exists()||(u.data().balance||0)<a){alert('Insufficient balance');return;}
 let name=localStorage.getItem('k_name')||u.data()?.fullName||u.data()?.name||uid;
-await addDoc(collection(db,"withdraws"),{userId:uid,phone:ph,amount:a,status:"PENDING",name:name,fullName:name,createdAt:serverTimestamp()});
+let phone=u.data()?.phone||uid;
 await updateDoc(doc(db,"users",uid),{balance:increment(-a)});
-document.getElementById('wdMsg').innerText='Submitted PENDING - '+name;window.load();
-}catch(e){alert('Withdraw failed - check Firebase Key');}
+await addDoc(collection(db,"withdraws"),{userId:uid,amount:a,phone:ph,status:"PENDING",name:name,fullName:name,createdAt:serverTimestamp()});
+document.getElementById('wdMsg').innerText='Withdraw Submitted PENDING - '+name;window.load();
+}catch(e){alert('Withdraw submit failed - check Firebase Key');}
 };
 window.doRegister=async()=>{
 try{
-let rname=document.getElementById('rName').value.trim();
-if(!rname){alert('Enter full name');return;}
+let name=document.getElementById('rName').value.trim();
 let phone=document.getElementById('rPhone').value.trim();
 let pass=document.getElementById('rPass').value.trim();
 let inv=document.getElementById('rInv').value.trim();
-let codeParam=new URLSearchParams(window.location.search).get('code');
-let finalInv=inv||codeParam||"";
-if(!phone||!pass){alert('Enter phone and password');return;}
-let id=phone.replace(/\D/g,'').slice(-9)||'U'+Date.now();
-uid=id;localStorage.setItem('k_uid',uid);localStorage.setItem('k_name',rname);localStorage.setItem('k_phone',phone);
-await setDoc(doc(db,"users",uid),{phone:phone,password:pass,name:rname,fullName:rname,invite:finalInv,inviteCode:finalInv,wallet:0,balance:0,teamIncome:0,createdAt:serverTimestamp()});
-showPage('home');window.load();
-}catch(e){alert('Register failed - check Firebase Key / Internet');}
+if(!name||!phone||!pass){alert('Fill all fields');return;}
+let urlCode=new URLSearchParams(location.search).get('code')||'';
+let inviteCode=inv||urlCode||'';
+let snap=await getDocs(collection(db,"users"));
+let exists=null;
+snap.forEach(d=>{if(d.data().phone===phone)exists=d.id;});
+if(exists){alert('Phone already registered - Login');showPage('login');return;}
+let newUid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+await setDoc(doc(db,"users",newUid),{fullName:name,name:name,phone:phone,password:pass,invite:inviteCode||'',inviteCode:inviteCode||'',wallet:0,balance:0,teamIncome:0,createdAt:serverTimestamp()});
+localStorage.setItem('k_uid',newUid);localStorage.setItem('k_name',name);localStorage.setItem('k_phone',phone);uid=newUid;
+showPage('home');
+}catch(e){alert('Register failed - check Firebase Key / Internet');console.log(e);}
 };
 window.doLogin=async()=>{
 try{
@@ -423,17 +434,12 @@ let pass=document.getElementById('lPass').value.trim();
 if(!phone||!pass){alert('Enter phone and password');return;}
 let snap=await getDocs(collection(db,"users"));
 let found=null;let foundData=null;
-snap.forEach(d=>{if(d.data().phone===phone&&d.data().password===pass){found=d.id;foundData=d.data();}});
-if(found){
-uid=found;localStorage.setItem('k_uid',uid);
-if(foundData.fullName||foundData.name){localStorage.setItem('k_name',foundData.fullName||foundData.name);}
-if(foundData.phone){localStorage.setItem('k_phone',foundData.phone);}
-showPage('home');window.load();
-}else{
-alert('Wrong phone or password');
-}
-}catch(e){alert('Login failed - check Firebase Key / Internet');}
+snap.forEach(d=>{let x=d.data();if(x.phone===phone&&x.password===pass){found=d.id;foundData=x;}});
+if(!found){alert('Wrong phone or password');return;}
+localStorage.setItem('k_uid',found);localStorage.setItem('k_name',foundData.fullName||foundData.name||'');localStorage.setItem('k_phone',phone);uid=found;
+showPage('home');
+}catch(e){alert('Login failed - check Firebase Key / Internet');console.log(e);}
 };
-}catch(e){console.log("firebase init failed - check API KEY",e);alert("Firebase Key is wrong / placeholder. Replace apiKey with real key from Firebase Console or nothing will load.");}
+}catch(e){console.log("firebase init",e);}
 </script>
 </body></html>
